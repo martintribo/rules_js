@@ -3,7 +3,7 @@
 load("//js/private:js_library.bzl", _js_library = "js_library")
 load(":npm_package.bzl", _npm_package = "npm_package")
 
-def workspace_package(name, srcs, package = "", version = "0.0.0", visibility = None, **kwargs):
+def workspace_package(name, srcs, package = "", version = "0.0.0", deps = [], visibility = None, **kwargs):
     """Declares both injected and linked targets for a workspace package.
 
     pnpm supports two linking modes for workspace packages:
@@ -22,12 +22,13 @@ def workspace_package(name, srcs, package = "", version = "0.0.0", visibility = 
         srcs: Source files for the package
         package: npm package name (e.g. "@myorg/lib-a"). Required for injected mode.
         version: npm package version. Defaults to "0.0.0".
+        deps: Dependencies, typically including :node_modules for npm dep resolution
         visibility: Bazel visibility
         **kwargs: Additional arguments passed to npm_package
     """
     _npm_package(
         name = name + "injected",
-        srcs = srcs,
+        srcs = srcs + deps,
         package = package,
         version = version,
         visibility = visibility,
@@ -37,5 +38,6 @@ def workspace_package(name, srcs, package = "", version = "0.0.0", visibility = 
     _js_library(
         name = name + "linked",
         srcs = srcs,
+        deps = deps,
         visibility = visibility,
     )

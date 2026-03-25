@@ -10,5 +10,6 @@ workspace_package(
         "package.json",
     ],
     package = "@myorg/lib-a",
+    deps = [":node_modules"],
     visibility = ["//visibility:public"],
 )

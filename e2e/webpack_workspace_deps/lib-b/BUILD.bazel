@@ -7,8 +7,10 @@ workspace_package(
     name = "pkg",
     srcs = [
         "index.js",
+        "dist/index.js",
         "package.json",
     ],
     package = "@myorg/lib-b",
+    deps = [":node_modules"],
     visibility = ["//visibility:public"],
 )

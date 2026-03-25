@@ -25,6 +25,22 @@ importers:
         specifier: 5.1.4
         version: 5.1.4(webpack@5.88.1)
 
+  app:
+    dependencies:
+      '@myorg/lib-a':
+        specifier: workspace:*
+        version: link:../lib-a
+      lodash:
+        specifier: 4.17.20
+        version: 4.17.20
+    devDependencies:
+      webpack:
+        specifier: 5.88.1
+        version: 5.88.1(webpack-cli@5.1.4)
+      webpack-cli:
+        specifier: 5.1.4
+        version: 5.1.4(webpack@5.88.1)
+
   lib-a:
     dependencies:
       '@myorg/lib-b':

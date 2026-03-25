@@ -2,4 +2,5 @@ packages:
     - '.'
     - 'lib-a'
     - 'lib-b'
+    - 'app'
 onlyBuiltDependencies: []
