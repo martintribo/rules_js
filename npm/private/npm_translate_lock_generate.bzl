@@ -178,7 +178,11 @@ js_binary(name = "sync", entry_point = "noop.js")
 
                 if link_package not in fp_links[dep_path]["link_packages"]:
                     fp_links[dep_path]["link_packages"][link_package] = {}
-                fp_links[dep_path]["link_packages"][link_package][dep_name] = {"is_dev": is_dev, "mode": "linked"}
+                # TODO: link: protocol should use "linked" mode, but the JsInfo path in
+                # npm_package_store creates file symlinks that escape the sandbox and
+                # the node patches can't remap them (EINVAL). Use "injected" for now
+                # until the store or patches are fixed.
+                fp_links[dep_path]["link_packages"][link_package][dep_name] = {"is_dev": is_dev, "mode": "injected"}
 
     npm_link_packages_const = """_IMPORTER_PACKAGES = {pkgs}""".format(
         pkgs = str(package_to_importer.keys()),
