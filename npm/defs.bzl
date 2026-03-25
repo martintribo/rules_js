@@ -11,7 +11,12 @@ load(
     _npm_package = "npm_package",
     _stamped_package_json = "stamped_package_json",
 )
+load(
+    "//npm/private:workspace_package.bzl",
+    _workspace_package = "workspace_package",
+)
 
 npm_package = _npm_package
 npm_link_package = _npm_link_package
 stamped_package_json = _stamped_package_json
+workspace_package = _workspace_package
