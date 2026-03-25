@@ -1,0 +1,14 @@
+load("@aspect_rules_js//npm:defs.bzl", "workspace_package")
+load("@npm//:defs.bzl", "npm_link_all_packages")
+
+npm_link_all_packages()
+
+workspace_package(
+    name = "pkg",
+    srcs = [
+        "index.js",
+        "package.json",
+    ],
+    package = "@myorg/lib-a",
+    visibility = ["//visibility:public"],
+)

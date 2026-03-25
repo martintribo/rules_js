@@ -1,0 +1,7 @@
+{
+    "name": "@myorg/lib-a",
+    "dependencies": {
+        "lodash": "4.17.21",
+        "@myorg/lib-b": "workspace:*"
+    }
+}

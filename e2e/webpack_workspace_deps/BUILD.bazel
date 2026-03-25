@@ -1,0 +1,35 @@
+load("@aspect_rules_js//js:defs.bzl", "js_run_binary", "js_test")
+load("@npm//:defs.bzl", "npm_link_all_packages")
+load("@npm//:webpack-cli/package_json.bzl", webpack_cli_bin = "bin")
+
+npm_link_all_packages()
+
+webpack_cli_bin.webpack_cli_binary(
+    name = "webpack_binary",
+)
+
+# Test 1: webpack build in sandbox (the main test)
+js_run_binary(
+    name = "webpack_build",
+    args = [
+        "--config",
+        "webpack.config.js",
+    ],
+    srcs = [
+        "package.json",
+        "src/index.js",
+        "webpack.config.js",
+        ":node_modules",
+    ],
+    out_dirs = ["dist"],
+    tool = ":webpack_binary",
+)
+
+# Test 2: node require test in sandbox (should always work)
+js_test(
+    name = "require_test",
+    entry_point = "src/index.js",
+    data = [
+        ":node_modules",
+    ],
+)
