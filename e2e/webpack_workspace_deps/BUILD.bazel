@@ -25,7 +25,46 @@ js_run_binary(
     tool = ":webpack_binary",
 )
 
-# Test 2: node require test in sandbox (should always work)
+# Test 2: webpack build with explicit deps (like our Angular test repo)
+js_run_binary(
+    name = "webpack_build_explicit_deps",
+    args = [
+        "--config",
+        "webpack.config.explicit.js",
+    ],
+    srcs = [
+        "package.json",
+        "src/index.js",
+        "webpack.config.explicit.js",
+        ":node_modules/lodash",
+        ":node_modules/webpack",
+        ":node_modules/webpack-cli",
+        ":node_modules/@myorg/lib-a",
+        ":node_modules/@myorg/lib-b",
+    ],
+    out_dirs = ["dist_explicit"],
+    tool = ":webpack_binary",
+)
+
+# Test 3: webpack build with chdir (like ng_application does)
+js_run_binary(
+    name = "webpack_build_chdir",
+    chdir = package_name(),
+    args = [
+        "--config",
+        "webpack.config.chdir.js",
+    ],
+    srcs = [
+        "package.json",
+        "src/index.js",
+        "webpack.config.chdir.js",
+        ":node_modules",
+    ],
+    out_dirs = ["dist_chdir"],
+    tool = ":webpack_binary",
+)
+
+# Test 3: node require test in sandbox (should always work)
 js_test(
     name = "require_test",
     entry_point = "src/index.js",

@@ -1,0 +1,27 @@
+load("@aspect_rules_js//js:defs.bzl", "js_run_binary")
+load("@npm//:defs.bzl", "npm_link_all_packages")
+load("@npm//app:webpack-cli/package_json.bzl", webpack_cli_bin = "bin")
+
+npm_link_all_packages()
+
+webpack_cli_bin.webpack_cli_binary(
+    name = "webpack_binary",
+)
+
+# Webpack build from subdirectory with chdir (matches ng_application pattern)
+js_run_binary(
+    name = "build",
+    chdir = package_name(),
+    args = [
+        "--config",
+        "webpack.config.js",
+    ],
+    srcs = [
+        "package.json",
+        "src/index.js",
+        "webpack.config.js",
+        ":node_modules",
+    ],
+    out_dirs = ["dist"],
+    tool = ":webpack_binary",
+)

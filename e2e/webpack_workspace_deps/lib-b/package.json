@@ -1,5 +1,6 @@
 {
     "name": "@myorg/lib-b",
+    "main": "dist/index.js",
     "dependencies": {
         "lodash": "4.17.15"
     }

@@ -1,3 +1,4 @@
 node_modules
 lib-a/node_modules
 lib-b/node_modules
+app/node_modules
