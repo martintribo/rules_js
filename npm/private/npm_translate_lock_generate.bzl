@@ -136,7 +136,7 @@ js_binary(name = "sync", entry_point = "noop.js")
                     fail(msg)
                 if link_package not in fp_links[dep_key]["link_packages"]:
                     fp_links[dep_key]["link_packages"][link_package] = {}
-                fp_links[dep_key]["link_packages"][link_package][dep_name] = is_dev
+                fp_links[dep_key]["link_packages"][link_package][dep_name] = {"is_dev": is_dev, "mode": "injected"}
             elif dep_key.startswith("link:"):
                 dep_link = utils.link_to_importer(dep_key)
                 dep_path = helpers.link_package(root_package, dep_link)
@@ -178,7 +178,7 @@ js_binary(name = "sync", entry_point = "noop.js")
 
                 if link_package not in fp_links[dep_path]["link_packages"]:
                     fp_links[dep_path]["link_packages"][link_package] = {}
-                fp_links[dep_path]["link_packages"][link_package][dep_name] = is_dev
+                fp_links[dep_path]["link_packages"][link_package][dep_name] = {"is_dev": is_dev, "mode": "linked"}
 
     npm_link_packages_const = """_IMPORTER_PACKAGES = {pkgs}""".format(
         pkgs = str(package_to_importer.keys()),
@@ -348,24 +348,84 @@ Valid pnpm workspace projects: {}
                     )]
 
     # Generate the first-party package stores and linking of first-party packages
-    for i, fp_link in enumerate(fp_links.values()):
+    fp_link_counter = 0
+    for fp_link in fp_links.values():
         fp_key = fp_link["key"]
         fp_package = fp_link["package"]
         fp_version = fp_link["version"]
         fp_path = fp_link["path"]
         fp_deps = fp_link["deps"]
-        fp_target = "//{}:{}".format(
-            fp_path,
-            attr.npm_package_target_name.replace("{dirname}", paths.basename(fp_path)),
-        )
-        fp_package_store_name = utils.package_store_name(fp_key)
+        fp_base_target_name = attr.npm_package_target_name.replace("{dirname}", paths.basename(fp_path))
+        fp_base_package_store_name = utils.package_store_name(fp_key)
+
+        # Determine which linking modes are needed by scanning all consumers
+        needs_injected = False
+        needs_linked = False
+        for aliases in fp_link["link_packages"].values():
+            for alias_info in aliases.values():
+                if alias_info["mode"] == "injected":
+                    needs_injected = True
+                else:
+                    needs_linked = True
+
+        modes = []
+        if needs_injected:
+            modes.append("injected")
+        if needs_linked:
+            modes.append("linked")
+        if not modes:
+            # No consumers, default to linked
+            modes.append("linked")
+
+        both_modes = len(modes) > 1
+
+        # Map from mode to the link factory index for that mode
+        mode_link_indices = {}
+
+        for mode in modes:
+            if both_modes:
+                fp_target = "//{}:{}{}".format(fp_path, fp_base_target_name, mode)
+                fp_package_store_name = fp_base_package_store_name + "_" + mode
+            else:
+                fp_target = "//{}:{}{}".format(fp_path, fp_base_target_name, mode)
+                fp_package_store_name = fp_base_package_store_name
+
+            i = fp_link_counter
+            fp_link_counter += 1
+            mode_link_indices[mode] = i
+
+            stores_bzl.append(_FP_STORE_TMPL.format(
+                deps = starlark_codegen_utils.to_dict_attr(fp_deps, 3, quote_key = False),
+                npm_package_target = fp_target,
+                package = fp_package,
+                version = fp_version,
+                package_store_name = fp_package_store_name,
+                package_store_root = utils.package_store_root,
+            ))
+
+            # Generate link factory for this mode
+            if fp_link["link_packages"]:
+                package_visibility, _ = helpers.gather_values_from_matching_names(True, attr.package_visibility, "*", fp_package)
+                if not package_visibility:
+                    package_visibility = None
+
+                link_factories_bzl.append(_FP_DIRECT_TMPL.format(
+                    i = i,
+                    maybe_visibility = "\n        link_visibility = {},".format(package_visibility) if package_visibility else "",
+                    pkg = fp_package,
+                    root_package = root_package,
+                    package_store_name = fp_package_store_name,
+                    package_store_root = utils.package_store_root,
+                ))
 
         # Add first-party package links to npm_link_targets for each package that uses it
         for fp_link_package, aliases in fp_link["link_packages"].items():
             if fp_link_package not in links_targets:
                 links_targets[fp_link_package] = {"prod": [], "dev": []}
 
-            for alias, is_dev in aliases.items():
+            for alias, alias_info in aliases.items():
+                is_dev = alias_info["is_dev"]
+                mode = alias_info["mode"]
                 link_target = '":node_modules/{alias}"'.format(alias = alias)
 
                 links_targets[fp_link_package]["dev" if is_dev else "prod"].append(link_target)
@@ -378,34 +438,13 @@ Valid pnpm workspace projects: {}
                         links_scope_targets[fp_link_package][package_scope] = []
                     links_scope_targets[fp_link_package][package_scope].append(link_target)
 
-        stores_bzl.append(_FP_STORE_TMPL.format(
-            deps = starlark_codegen_utils.to_dict_attr(fp_deps, 3, quote_key = False),
-            npm_package_target = fp_target,
-            package = fp_package,
-            version = fp_version,
-            package_store_name = fp_package_store_name,
-            package_store_root = utils.package_store_root,
-        ))
-
-        # Generate a single _FP_DIRECT_TMPL block with all link packages
-        if fp_link["link_packages"]:
-            package_visibility, _ = helpers.gather_values_from_matching_names(True, attr.package_visibility, "*", fp_package)
-            if not package_visibility:
-                package_visibility = None
-
-            link_factories_bzl.append(_FP_DIRECT_TMPL.format(
-                i = i,
-                maybe_visibility = "\n        link_visibility = {},".format(package_visibility) if package_visibility else "",
-                pkg = fp_package,
-                root_package = root_package,
-                package_store_name = fp_package_store_name,
-                package_store_root = utils.package_store_root,
-            ))
-
+        # Generate per-consumer link invocations using the correct mode's link factory
         for link_package, aliases in fp_link["link_packages"].items():
             if link_package not in links_pkg_bzl:
                 links_pkg_bzl[link_package] = []
-            for alias in aliases.keys():
+            for alias, alias_info in aliases.items():
+                mode = alias_info["mode"]
+                i = mode_link_indices[mode]
                 if alias == fp_package:
                     links_pkg_bzl[link_package].append("""            _fp_link_{i}()""".format(i = i))
                 else:
